@@ -17,7 +17,7 @@ export default function Footer() {
         </div>
         <ul className="space-y-2">
           <li><Link href="/about" className="hover:text-gold-soft">About The Chronicle</Link></li>
-          <li><Link href="/about#submissions" className="hover:text-gold-soft">Submission guidelines</Link></li>
+          <li><Link href="/submissions" className="hover:text-gold-soft">Submission guidelines</Link></li>
           <li><Link href="/privacy" className="hover:text-gold-soft">Privacy policy</Link></li>
           <li><Link href="/terms" className="hover:text-gold-soft">Terms of use</Link></li>
         </ul>
