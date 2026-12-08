@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useStaff } from "@/components/admin/AdminShell";
 import { sb, slugify } from "@/lib/supabase-browser";
 
-type Pub = { id: string; title: string; department: { name: string } | null };
+type Pub = { id: string; title: string; published_at: string; department: { name: string } | null };
 type Item = { article_id: string; title: string; section: string };
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July",
   "August", "September", "October", "November", "December"];
@@ -33,7 +33,7 @@ export default function EditionEditor() {
 
   useEffect(() => {
     const c = sb();
-    c.from("chronicle_articles").select("id,title,department:chronicle_departments(name)")
+    c.from("chronicle_articles").select("id,title,published_at,department:chronicle_departments(name)")
       .eq("status", "published").order("published_at", { ascending: false }).limit(200)
       .then(({ data }) => setPubs((data ?? []) as unknown as Pub[]));
     if (isNew) return;
@@ -55,10 +55,15 @@ export default function EditionEditor() {
     });
   }, [id, isNew]);
 
-  function addArticle(articleId: string) {
-    const p = pubs.find((x) => x.id === articleId);
-    if (!p || items.some((i) => i.article_id === articleId)) return;
-    setItems([...items, { article_id: p.id, title: p.title, section: p.department?.name ?? "" }]);
+  const has = (articleId: string) => items.some((i) => i.article_id === articleId);
+  const toItem = (p: Pub): Item => ({ article_id: p.id, title: p.title, section: p.department?.name ?? "" });
+
+  function toggle(p: Pub) {
+    setItems(has(p.id) ? items.filter((i) => i.article_id !== p.id) : [...items, toItem(p)]);
+  }
+  // Adds a month's articles oldest first, skipping ones already chosen
+  function addAll(list: Pub[]) {
+    setItems([...items, ...[...list].reverse().filter((p) => !has(p.id)).map(toItem)]);
   }
   function move(i: number, d: -1 | 1) {
     const j = i + d;
@@ -108,7 +113,17 @@ export default function EditionEditor() {
   if (!staff.isEditor) return <p>Only editors can manage editions.</p>;
   if (!loaded) return <p>Loading…</p>;
 
-  const available = pubs.filter((p) => !items.some((i) => i.article_id === p.id));
+  // Group published articles by month, newest month first
+  const monthFmt = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" });
+  const dayFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+  const groups: { label: string; list: Pub[] }[] = [];
+  for (const p of pubs) {
+    const label = monthFmt.format(new Date(p.published_at));
+    const g = groups.find((x) => x.label === label);
+    if (g) g.list.push(p); else groups.push({ label, list: [p] });
+  }
+  const editionMonth = `${MONTHS[Number(f.month) - 1] ?? ""} ${f.year}`;
+  const openLabel = groups.some((g) => g.label === editionMonth) ? editionMonth : groups[0]?.label;
   const primary = "bg-forest text-ivory px-4 py-2 font-semibold disabled:opacity-60";
   const secondary = "border border-forest px-4 py-2 disabled:opacity-60";
 
@@ -169,10 +184,42 @@ export default function EditionEditor() {
               </li>
             ))}
           </ol>
-          <select className={input} value="" onChange={(e) => addArticle(e.target.value)}>
-            <option value="">Add a published article…</option>
-            {available.map((p) => <option key={p.id} value={p.id}>{p.title}{p.department ? ` (${p.department.name})` : ""}</option>)}
-          </select>
+          <div className="space-y-2 pt-2">
+            <p className="text-sm font-medium">Pick articles by month published</p>
+            {groups.length === 0 && <p className="text-sm text-charcoal/60">No published articles yet.</p>}
+            {groups.map((g) => {
+              const chosen = g.list.filter((p) => has(p.id)).length;
+              return (
+                <details key={g.label} open={g.label === openLabel} className="border border-forest/15">
+                  <summary className="cursor-pointer px-3 py-2 text-sm">
+                    <span className="font-medium">{g.label}</span>
+                    <span className="text-charcoal/60">, {chosen} of {g.list.length} chosen</span>
+                  </summary>
+                  <div className="px-3 pb-3">
+                    {chosen < g.list.length && (
+                      <button type="button" onClick={() => addAll(g.list)} className="mb-1 text-xs text-gold">
+                        Add all from {g.label}
+                      </button>
+                    )}
+                    <ul className="divide-y divide-forest/10">
+                      {g.list.map((p) => (
+                        <li key={p.id}>
+                          <label className="flex items-start gap-3 py-2 text-sm">
+                            <input type="checkbox" className="mt-1" checked={has(p.id)} onChange={() => toggle(p)} />
+                            <span className="w-14 shrink-0 text-charcoal/60">{dayFmt.format(new Date(p.published_at))}</span>
+                            <span className="flex-1">
+                              {p.title}
+                              {p.department && <span className="block text-xs text-charcoal/55">{p.department.name}</span>}
+                            </span>
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </details>
+              );
+            })}
+          </div>
         </div>
       </fieldset>
 
