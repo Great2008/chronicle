@@ -1,65 +1,110 @@
-import Image from "next/image";
+import Link from "next/link";
+import StoryCard from "@/components/StoryCard";
+import { supabase, STORY_FIELDS, formatDate, type Story } from "@/lib/supabase";
 
-export default function Home() {
+// Rebuild the page at most once a minute: keeps database load low
+export const revalidate = 60;
+
+const DEPARTMENT_ROWS = [
+  { slug: "the-word", title: "The Word" },
+  { slug: "our-heritage", title: "Our Heritage" },
+  { slug: "ministry-and-mission", title: "Ministry & Mission" },
+];
+
+async function getHomeData() {
+  const [stories, edition] = await Promise.all([
+    supabase.from("chronicle_articles").select(STORY_FIELDS)
+      .eq("status", "published").order("published_at", { ascending: false }).limit(40),
+    supabase.from("chronicle_editions")
+      .select("title,slug,volume,issue,cover_url,description,published_at,pdf_url")
+      .eq("status", "published").order("published_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  if (stories.error) console.error(stories.error);
+  return { stories: (stories.data ?? []) as unknown as Story[], edition: edition.data };
+}
+
+function SectionHead({ title, href }: { title: string; href?: string }) {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div className="flex items-baseline justify-between border-b-2 border-forest pb-2 mb-6">
+      <h2 className="font-serif text-2xl md:text-3xl font-semibold text-forest">{title}</h2>
+      {href && <Link href={href} className="text-sm text-gold hover:underline">See all</Link>}
+    </div>
+  );
+}
+
+export default async function Home() {
+  const { stories, edition } = await getHomeData();
+
+  if (stories.length === 0) {
+    return (
+      <div className="wrap py-24 text-center">
+        <p className="font-serif text-2xl text-forest">The first stories will appear here once they are published.</p>
+      </div>
+    );
+  }
+
+  const lead = stories.find((s) => s.is_featured) ?? stories[0];
+  const rest = stories.filter((s) => s.id !== lead.id);
+  const latest = rest.slice(0, 4);
+  const picks = rest.filter((s) => s.is_editors_pick).slice(0, 3);
+
+  return (
+    <div className="wrap py-10 space-y-16">
+      <section className="grid gap-10 md:grid-cols-3">
+        <div className="md:col-span-2"><StoryCard story={lead} size="lead" /></div>
+        <aside>
+          <SectionHead title="Latest" href="/latest" />
+          <div className="divide-y divide-forest/15">
+            {latest.map((s) => (
+              <div key={s.id} className="py-4 first:pt-0"><StoryCard story={s} size="compact" /></div>
+            ))}
+          </div>
+        </aside>
+      </section>
+
+      {picks.length > 0 && (
+        <section>
+          <SectionHead title="Editor's selection" href="/features" />
+          <div className="grid gap-10 md:grid-cols-3">
+            {picks.map((s) => <StoryCard key={s.id} story={s} />)}
+          </div>
+        </section>
+      )}
+
+      {edition && (
+        <section className="bg-forest text-ivory grid md:grid-cols-[minmax(0,260px)_1fr] gap-8 p-6 md:p-10">
+          {edition.cover_url && (
+            <img src={edition.cover_url} alt={`Cover of ${edition.title}`} className="w-full max-w-[260px] shadow-2xl" />
+          )}
+          <div className="self-center">
+            <p className="text-gold-soft text-sm">Latest edition, Volume {edition.volume}, Issue {edition.issue}</p>
+            <h2 className="mt-2 font-serif text-3xl md:text-4xl font-semibold">{edition.title}</h2>
+            <p className="mt-1 text-sm text-ivory/70">{formatDate(edition.published_at)}</p>
+            {edition.description && <p className="mt-4 max-w-xl text-ivory/85">{edition.description}</p>}
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link href={`/editions/${edition.slug}`} className="bg-gold text-forest-deep px-5 py-2.5 font-semibold">
+                Read online
+              </Link>
+              {edition.pdf_url && (
+                <a href={edition.pdf_url} className="border border-gold-soft px-5 py-2.5">Download PDF</a>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {DEPARTMENT_ROWS.map((d) => {
+        const items = stories.filter((s) => s.department?.slug === d.slug).slice(0, 3);
+        if (items.length === 0) return null;
+        return (
+          <section key={d.slug}>
+            <SectionHead title={d.title} href={`/section/${d.slug}`} />
+            <div className="grid gap-10 md:grid-cols-3">
+              {items.map((s) => <StoryCard key={s.id} story={s} />)}
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
 }
