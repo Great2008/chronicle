@@ -1,6 +1,11 @@
+"use client";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 export default function Footer() {
+  const path = usePathname();
+  if (path.startsWith("/admin")) return null;
+
   return (
     <footer className="mt-20 bg-forest-deep text-ivory/80 text-sm">
       <div className="wrap grid gap-8 py-12 md:grid-cols-3">

@@ -27,6 +27,7 @@ function SearchIcon() {
 export default function Header() {
   const [open, setOpen] = useState(false);
   const path = usePathname();
+  if (path.startsWith("/admin")) return null;
 
   return (
     <header>
