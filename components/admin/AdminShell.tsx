@@ -20,6 +20,7 @@ const NAV = [
   { label: "Articles", href: "/admin/articles", editorOnly: false },
   { label: "Departments", href: "/admin/departments", editorOnly: true },
   { label: "Authors", href: "/admin/authors", editorOnly: true },
+    { label: "Editions", href: "/admin/editions", editorOnly: true },
 ];
 
 function Centered({ children }: { children: ReactNode }) {
