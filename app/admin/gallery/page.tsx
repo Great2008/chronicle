@@ -1,53 +1,49 @@
-import type { Metadata } from "next";
+"use client";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import PhotoViewer, { type Photo } from "@/components/PhotoViewer";
-import { supabase, formatDate } from "@/lib/supabase";
+import { useStaff } from "@/components/admin/AdminShell";
+import { sb, shortDate } from "@/lib/supabase-browser";
 
-export const revalidate = 60;
+type Row = { id: string; title: string; status: string; event_date: string | null; cover_url: string | null; photos: { count: number }[] };
 
-type Album = {
-  id: string; title: string; description: string | null; event_date: string | null;
-  location: string | null; photographer: string | null; cover_url: string | null;
-};
+export default function AlbumList() {
+  const staff = useStaff();
+  const [rows, setRows] = useState<Row[] | null>(null);
 
-async function getAlbum(slug: string) {
-  const { data } = await supabase.from("chronicle_albums")
-    .select("id,title,description,event_date,location,photographer,cover_url")
-    .eq("slug", slug).eq("status", "published").maybeSingle();
-  return data as Album | null;
-}
+  useEffect(() => {
+    sb().from("chronicle_albums").select("id,title,status,event_date,cover_url,photos:chronicle_photos(count)")
+      .order("created_at", { ascending: false })
+      .then(({ data }) => setRows((data ?? []) as unknown as Row[]));
+  }, []);
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const { slug } = await params;
-  const a = await getAlbum(slug);
-  if (!a) return { title: "Album not found" };
-  return {
-    title: a.title, description: a.description ?? undefined, alternates: { canonical: `/gallery/${slug}` },
-    openGraph: { images: a.cover_url ? [a.cover_url] : undefined },
-  };
-}
-
-export default async function AlbumPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  const a = await getAlbum(slug);
-  if (!a) notFound();
-  const { data } = await supabase.from("chronicle_photos").select("id,image_url,caption,credit")
-    .eq("album_id", a.id).order("sort_order");
-  const photos = (data ?? []) as Photo[];
-  const meta = [formatDate(a.event_date), a.location, a.photographer ? `Photographs by ${a.photographer}` : null]
-    .filter(Boolean).join(", ");
+  if (!staff.isEditor) return <p>Only editors can manage the gallery.</p>;
 
   return (
-    <div className="wrap py-10">
-      <Link href="/gallery" className="text-sm text-gold hover:underline">The Gallery</Link>
-      <h1 className="mt-2 font-serif text-4xl md:text-5xl font-semibold text-forest">{a.title}</h1>
-      {meta && <p className="mt-2 text-sm text-charcoal/60">{meta}</p>}
-      {a.description && <p className="mt-4 max-w-2xl text-lg text-charcoal/80">{a.description}</p>}
-      <div className="mt-8">
-        {photos.length === 0 ? <p className="text-charcoal/60">No photos in this album yet.</p>
-          : <PhotoViewer photos={photos} title={a.title} />}
+    <div className="space-y-5 max-w-3xl">
+      <div className="flex items-center justify-between">
+        <h1 className="font-serif text-3xl font-semibold text-forest">Gallery</h1>
+        <Link href="/admin/gallery/new" className="bg-gold text-forest-deep px-4 py-2 font-semibold">New album</Link>
       </div>
+      {rows === null ? <p>Loading…</p> : rows.length === 0 ? <p className="text-charcoal/60">No albums yet.</p> : (
+        <ul className="divide-y divide-forest/10 bg-white border border-forest/15">
+          {rows.map((r) => (
+            <li key={r.id}>
+              <Link href={`/admin/gallery/${r.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-ivory">
+                <div className="h-12 w-16 shrink-0 bg-forest/10 overflow-hidden">
+                  {r.cover_url && <img src={r.cover_url} alt="" className="h-full w-full object-cover" />}
+                </div>
+                <div>
+                  <p className="font-medium">{r.title}</p>
+                  <p className="text-xs text-charcoal/60">
+                    {r.status === "published" ? "Published" : "Draft"}, {r.photos?.[0]?.count ?? 0} photos
+                    {r.event_date ? `, ${shortDate(r.event_date)}` : ""}
+                  </p>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
