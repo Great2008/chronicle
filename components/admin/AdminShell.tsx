@@ -21,6 +21,7 @@ const NAV = [
   { label: "Departments", href: "/admin/departments", editorOnly: true },
   { label: "Authors", href: "/admin/authors", editorOnly: true },
   { label: "Editions", href: "/admin/editions", editorOnly: true },
+  { label: "Gallery", href: "/admin/gallery", editorOnly: true },
   { label: "Pages", href: "/admin/pages", editorOnly: true },
 ];
 
