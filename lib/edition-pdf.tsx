@@ -105,22 +105,27 @@ export default function EditionPdf({ edition, items, imgs, crestUrl, pages, reco
 
   return (
     <Document title={`The Chronicle, ${edition.title}`} author="Christian Church of God Mission" creator="The Chronicle">
-      {/* Cover */}
-      <Page size="A5" style={s.cover}>
-        {cover ? <Image src={cover} style={{ width: "100%", height: "68%", objectFit: "cover" }} /> : null}
-        <View style={{ padding: 32, flexGrow: 1, justifyContent: cover ? "flex-start" : "center", alignItems: "center" }}>
-          {!cover && crest ? <Image src={crest} style={{ width: 64, height: 64, marginBottom: 14 }} /> : null}
-          <Text style={{ fontFamily: "Times-Bold", fontSize: 38, color: C.ivory }}>The Chronicle</Text>
-          <View style={{ width: 60, borderBottomWidth: 1, borderBottomColor: C.gold, marginVertical: 10 }} />
-          <Text style={{ fontFamily: "Times-Italic", fontSize: 13, color: C.ivory }}>{edition.title}</Text>
-          <Text style={{ fontFamily: "Helvetica", fontSize: 8, color: "#dcc896", marginTop: 6 }}>
-            Volume {edition.volume}, Issue {edition.issue}{label ? `, ${label}` : ""}
-          </Text>
-          <Text style={{ fontFamily: "Helvetica", fontSize: 7, color: "#c9d1cb", marginTop: 18 }}>
-            Christian Church of God Mission (CCG WORLD)
-          </Text>
-        </View>
-      </Page>
+      {/* Cover: a supplied cover image is used as the whole front page, uncropped */}
+      {cover ? (
+        <Page size="A5" style={s.cover}>
+          <Image src={cover} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+        </Page>
+      ) : (
+        <Page size="A5" style={s.cover}>
+          <View style={{ padding: 32, flexGrow: 1, justifyContent: "center", alignItems: "center" }}>
+            {crest ? <Image src={crest} style={{ width: 64, height: 64, marginBottom: 14 }} /> : null}
+            <Text style={{ fontFamily: "Times-Bold", fontSize: 38, color: C.ivory }}>The Chronicle</Text>
+            <View style={{ width: 60, borderBottomWidth: 1, borderBottomColor: C.gold, marginVertical: 10 }} />
+            <Text style={{ fontFamily: "Times-Italic", fontSize: 13, color: C.ivory }}>{edition.title}</Text>
+            <Text style={{ fontFamily: "Helvetica", fontSize: 8, color: "#dcc896", marginTop: 6 }}>
+              Volume {edition.volume}, Issue {edition.issue}{label ? `, ${label}` : ""}
+            </Text>
+            <Text style={{ fontFamily: "Helvetica", fontSize: 7, color: "#c9d1cb", marginTop: 18 }}>
+              Christian Church of God Mission (CCG WORLD)
+            </Text>
+          </View>
+        </Page>
+      )}
 
       {/* Contents and introduction */}
       <Page size="A5" style={s.page}>
