@@ -43,7 +43,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     openGraph: {
       type: "article", title: a.title, description,
       publishedTime: a.published_at ?? undefined,
-      images: a.featured_image_url ? [a.featured_image_url] : undefined,
+            images: [a.featured_image_url ?? `${SITE}/crest.png`],
     },
     twitter: { card: a.featured_image_url ? "summary_large_image" : "summary" },
   };
