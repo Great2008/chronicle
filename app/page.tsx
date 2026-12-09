@@ -20,7 +20,15 @@ async function getHomeData() {
       .eq("status", "published").order("published_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (stories.error) console.error(stories.error);
-  return { stories: (stories.data ?? []) as unknown as Story[], edition: edition.data };
+
+  const { data: album } = await supabase.from("chronicle_albums").select("id,title,slug")
+    .eq("status", "published").order("published_at", { ascending: false }).limit(1).maybeSingle();
+  const photos = album
+    ? ((await supabase.from("chronicle_photos").select("id,image_url,caption")
+        .eq("album_id", album.id).order("sort_order").limit(4)).data ?? []) as { id: string; image_url: string; caption: string | null }[]
+    : [];
+
+  return { stories: (stories.data ?? []) as unknown as Story[], edition: edition.data, album, photos };
 }
 
 function SectionHead({ title, href }: { title: string; href?: string }) {
@@ -33,7 +41,7 @@ function SectionHead({ title, href }: { title: string; href?: string }) {
 }
 
 export default async function Home() {
-  const { stories, edition } = await getHomeData();
+  const { stories, edition, album, photos } = await getHomeData();
 
   if (stories.length === 0) {
     return (
@@ -105,6 +113,20 @@ export default async function Home() {
           </section>
         );
       })}
+
+      {album && photos.length > 0 && (
+        <section>
+          <SectionHead title="Photojournal" href="/gallery" />
+          <p className="-mt-3 mb-4 text-sm text-charcoal/70">{album.title}</p>
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+            {photos.map((p) => (
+              <Link key={p.id} href={`/gallery/${album.slug}`} className="block aspect-square overflow-hidden bg-forest/10">
+                <img src={p.image_url} alt={p.caption ?? ""} loading="lazy" className="h-full w-full object-cover hover:opacity-90" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 
 export const NAV = [
@@ -18,8 +18,16 @@ export const NAV = [
 
 function SearchIcon() {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
       <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+    </svg>
+  );
+}
+
+function Burger({ open }: { open: boolean }) {
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
     </svg>
   );
 }
@@ -27,6 +35,9 @@ function SearchIcon() {
 export default function Header() {
   const [open, setOpen] = useState(false);
   const path = usePathname();
+
+  useEffect(() => { setOpen(false); }, [path]);
+
   if (path.startsWith("/admin")) return null;
 
   return (
@@ -52,15 +63,17 @@ export default function Header() {
       </div>
 
       <nav aria-label="Main" className="sticky top-0 z-20 border-y border-forest/15 bg-ivory/95 backdrop-blur">
-        <div className="wrap flex items-center justify-between gap-4 py-3">
+        <div className="wrap flex items-center justify-between gap-4 py-2">
           <button
-            className="md:hidden text-sm font-semibold text-forest"
+            className="md:hidden -ml-2 flex items-center gap-2 px-2 py-2 text-forest font-semibold"
             aria-expanded={open}
+            aria-controls="mobile-menu"
             onClick={() => setOpen(!open)}
           >
-            {open ? "Close" : "Sections"}
+            <Burger open={open} />
+            <span>Menu</span>
           </button>
-          <ul className="hidden md:flex flex-wrap gap-x-5 gap-y-1 text-sm">
+          <ul className="hidden md:flex flex-wrap gap-x-5 gap-y-1 py-1 text-sm">
             {NAV.map((n) => (
               <li key={n.href}>
                 <Link
@@ -72,15 +85,20 @@ export default function Header() {
               </li>
             ))}
           </ul>
-          <Link href="/search" aria-label="Search" className="text-forest hover:text-gold">
+          <Link href="/search" aria-label="Search" className="p-2 -mr-2 text-forest hover:text-gold">
             <SearchIcon />
           </Link>
         </div>
         {open && (
-          <ul className="md:hidden wrap pb-4 grid grid-cols-2 gap-y-3 text-[15px]">
-            {NAV.map((n) => (
+          <ul id="mobile-menu" className="md:hidden wrap max-h-[70vh] overflow-y-auto pb-3 divide-y divide-forest/10 border-t border-forest/10">
+            {[{ label: "Home", href: "/" }, ...NAV].map((n) => (
               <li key={n.href}>
-                <Link href={n.href} onClick={() => setOpen(false)}>{n.label}</Link>
+                <Link
+                  href={n.href}
+                  className={`block py-3 text-base ${path === n.href ? "text-gold font-semibold" : ""}`}
+                >
+                  {n.label}
+                </Link>
               </li>
             ))}
           </ul>
